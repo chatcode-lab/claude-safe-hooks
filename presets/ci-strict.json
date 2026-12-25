@@ -1,0 +1,40 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": []
+  },
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "allow": [
+      "Read(*)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(npm test)",
+      "Bash(pnpm test *)",
+      "Bash(go test *)",
+      "Bash(pytest *)"
+    ],
+    "deny": [
+      "Read(.env*)",
+      "Read(./secrets/**)",
+      "Bash(git push *)",
+      "Bash(rm -rf *)",
+      "Bash(curl * | sh)",
+      "Bash(curl * | bash)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pretool-guard.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

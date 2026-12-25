@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Lightweight tmux launcher for persistent CLI coding agent sessions
+# (Claude Code, OpenAI Codex, OpenCode, Pi, Microsoft Freehand, or plain shell).
+
+SOCKET_NAME="${CLAUDE_TMUX_SOCKET:-claude-agents}"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  claude-tmux start <session-name> [command] [workdir]
+  claude-tmux attach <session-name>
+  claude-tmux list
+  claude-tmux stop <session-name>
+
+Examples:
+  claude-tmux start api claude ~/workspace/api
+  claude-tmux start ui codex ~/workspace/ui
+  claude-tmux start lab "freehand" ~/workspace/lab
+  claude-tmux list
+  claude-tmux attach api
+EOF
+}
+
+cmd="${1:-help}"
+case "$cmd" in
+  start)
+    name="${2:-}"
+    agent_cmd="${3:-claude}"
+    workdir="${4:-$PWD}"
+    if [[ -z "$name" ]]; then
+      usage
+      exit 1
+    fi
+    if [[ ! -d "$workdir" ]]; then
+      echo "Error: workdir does not exist: $workdir" >&2
+      exit 1
+    fi
+    if tmux -L "$SOCKET_NAME" has-session -t "$name" 2>/dev/null; then
+      echo "Session '$name' already exists on socket '$SOCKET_NAME'. Attaching..."
+      exec tmux -L "$SOCKET_NAME" attach-session -t "$name"
+    fi
+    tmux -L "$SOCKET_NAME" new-session -d -s "$name" -c "$workdir" "$agent_cmd"
+    echo "Started persistent tmux session '$name' ($agent_cmd) in $workdir"
+    echo "Attach anytime: claude-tmux attach $name"
+    ;;
+  attach)
+    name="${2:-}"
+    if [[ -z "$name" ]]; then
+      usage
+      exit 1
+    fi
+    exec tmux -L "$SOCKET_NAME" attach-session -t "$name"
+    ;;
+  list)
+    tmux -L "$SOCKET_NAME" list-sessions 2>/dev/null || echo "No active sessions on socket '$SOCKET_NAME'."
+    ;;
+  stop)
+    name="${2:-}"
+    if [[ -z "$name" ]]; then
+      usage
+      exit 1
+    fi
+    tmux -L "$SOCKET_NAME" kill-session -t "$name"
+    echo "Stopped session '$name'."
+    ;;
+  -h|--help|help)
+    usage
+    ;;
+  *)
+    echo "Unknown command: $cmd" >&2
+    usage
+    exit 1
+    ;;
+esac
