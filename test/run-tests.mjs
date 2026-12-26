@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -68,5 +69,21 @@ assert.equal(notifyRes.status, 0, `notify-permission dry-run failed: ${notifyRes
 const parsed = JSON.parse(notifyRes.stdout);
 assert.ok(parsed.title.includes("Bash"));
 assert.ok(parsed.body.includes("git push origin main"));
+
+// 6. Installer script end-to-end test
+const tmpRepo = mkdtempSync(join(tmpdir(), "csh-test-"));
+try {
+  const inst1 = spawnSync(process.execPath, [join(root, "scripts", "install.mjs"), "--preset", "vps-sandbox", "--target", tmpRepo], { encoding: "utf8" });
+  assert.equal(inst1.status, 0, `install.mjs failed: ${inst1.stderr}`);
+  assert.ok(existsSync(join(tmpRepo, ".claude", "settings.json")));
+  assert.ok(existsSync(join(tmpRepo, ".claude", "hooks", "pretool-guard.mjs")));
+  assert.ok(existsSync(join(tmpRepo, ".claude", "hooks", "notify-permission.mjs")));
+  const inst2 = spawnSync(process.execPath, [join(root, "scripts", "install.mjs"), "--preset", "safe-laptop", "--target", tmpRepo], { encoding: "utf8" });
+  assert.equal(inst2.status, 1, "install.mjs refuses overwrite without --force");
+  const inst3 = spawnSync(process.execPath, [join(root, "scripts", "install.mjs"), "--preset", "safe-laptop", "--target", tmpRepo, "--force"], { encoding: "utf8" });
+  assert.equal(inst3.status, 0, "install.mjs overwrites cleanly with --force");
+} finally {
+  rmSync(tmpRepo, { recursive: true, force: true });
+}
 
 console.log("PASS: presets, pretool-guard (4 allow + 11 block cases), and notify-permission dry-run verified.");

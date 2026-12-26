@@ -31,7 +31,15 @@ cd claude-safe-hooks
 node test/run-tests.mjs
 ```
 
-### 1. Copy a hardened preset into your project
+### 1. Install a hardened preset into your project
+
+Use the bundled installer (refuses to overwrite an existing `.claude/settings.json` unless `--force` is passed):
+
+```bash
+node scripts/install.mjs --preset safe-laptop --target /path/to/your-repo
+```
+
+Or copy files manually:
 
 ```bash
 mkdir -p /path/to/your-repo/.claude/hooks
